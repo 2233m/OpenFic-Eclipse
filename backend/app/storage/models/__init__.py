@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 """
 数据模型模块。
 """
@@ -15,6 +16,7 @@ from app.storage.models.llm_audit_log import LLMAuditLog
 from app.storage.models.agent_memory import AgentMemory
 from app.storage.models.agent_rule import AgentRule
 from app.storage.models.quick_prompt import QuickPrompt
+from app.storage.models.tavern_preset import TavernPreset
 from app.agent_runtime.persistence.model import AgentAttachment, AgentContextCompaction, AgentRunMessage
 from app.storage.models.character import Character, CharacterRelationship, RevisionCharacterRelationshipSnapshot
 from app.storage.models.chapter_collaboration import ChapterCollaboration
@@ -44,6 +46,7 @@ from app.storage.models.task_message import TaskMessage
 from app.storage.models.volume import Volume
 from app.storage.models.writing_activity_event import WritingActivityEvent
 from app.storage.models.note import Note, NoteCategory
+from app.storage.models.world_book import WorldBook
 from app.storage.models.world_info import WorldInfo
 from app.storage.models.world_info_entry import WorldInfoEntry
 
@@ -52,6 +55,7 @@ __all__ = [
     "AgentMemory",
     "AgentRule",
     "QuickPrompt",
+    "TavernPreset",
     "AgentAttachment",
     "AgentContextCompaction",
     "AgentRunMessage",
@@ -90,6 +94,7 @@ __all__ = [
     "TaskMessage",
     "Volume",
     "WritingActivityEvent",
+    "WorldBook",
     "WorldInfo",
     "WorldInfoEntry",
 ]

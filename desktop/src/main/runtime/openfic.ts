@@ -1,3 +1,5 @@
+// Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
+import { bundledPython } from "./bundled.js";
 import { spawn } from "node:child_process";
 import { access, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
@@ -544,7 +546,10 @@ export async function startLocalOpenFicBackend(
   });
   const port = await findFreePort();
   throwIfAborted(signal);
-  const command = createOpenFicServeCommand(venvPythonPath, port);
+  const embedded = bundledPython();
+  const command = embedded
+    ? { command: embedded, args: ["-I", "-B", "-m", "app.cli", "serve", "--host", "127.0.0.1", "--port", String(port)] }
+    : createOpenFicServeCommand(venvPythonPath, port);
   const proxyEnvironment = await getSystemProxyEnvironment("https://pypi.org/");
   throwIfAborted(signal);
   let latestMilestone: ProgressUpdate | null = null;
@@ -556,6 +561,7 @@ export async function startLocalOpenFicBackend(
     dataDir,
     environment: {
       ...proxyEnvironment,
+      ...(embedded ? { OPENFIC_FRONTEND_DIST: path.join(process.resourcesPath, "frontend-dist") } : {}),
       OPENFIC_AUTH_PASSWORD: accessKey ?? "",
     },
     onOutputLine: (line) => {

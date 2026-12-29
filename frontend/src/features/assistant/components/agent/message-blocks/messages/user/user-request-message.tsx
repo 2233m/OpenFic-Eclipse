@@ -1,3 +1,4 @@
+// Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 import { ChevronDown } from "lucide-react";
 import { motion } from "motion/react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
@@ -12,6 +13,7 @@ import type { AgentMessage } from "@/lib/agent.types";
 import { AgentAttachmentStrip } from "../../../agent-attachment-strip";
 import { AgentFileAttachmentCard } from "../../../agent-file-attachment-card";
 import { InlineMentionText } from "../../../inline-mention-text";
+import { TavernDisplay } from "../../../tavern-display";
 import { MessageCardShell, UserMessageShell } from "../../shared/message-shell";
 import { joinClassNames } from "../../shared/message-shell-utils";
 
@@ -189,76 +191,81 @@ export const UserRequestMessage = memo(function UserRequestMessage({
             </AgentAttachmentStrip>
           </PhotoProvider>
         ) : null}
-        {canToggle ? (
-          <motion.div
-            className="agent-user-message-content-viewport"
-            initial={false}
-            animate={{ height: targetHeight }}
-            transition={shouldAnimateHeight ? USER_MESSAGE_LAYOUT_TRANSITION : { duration: 0 }}
-            onAnimationComplete={handleHeightAnimationComplete}
-          >
-            <InlineMentionText
-              ref={textRef}
-              text={message.content ?? ""}
-              className="agent-user-message-preview-text"
-              onOpenMentionChapter={onOpenMentionChapter}
-            />
-          </motion.div>
-        ) : (
-          <div
-            className="agent-user-message-content-viewport"
-            data-unmeasured-clamped={!isExpanded ? "true" : undefined}
-          >
-            <InlineMentionText
-              ref={textRef}
-              text={message.content ?? ""}
-              className="agent-user-message-preview-text"
-              onOpenMentionChapter={onOpenMentionChapter}
-            />
-          </div>
-        )}
-        {canToggle ? (
-          <>
+        <TavernDisplay
+          placement={1}
+          message={message}
+        >
+          {canToggle ? (
             <motion.div
-              className="agent-user-message-expand-overlay"
+              className="agent-user-message-content-viewport"
               initial={false}
-              animate={{ opacity: showCollapsedMask ? 1 : 0 }}
-              transition={USER_MESSAGE_AFFORDANCE_TRANSITION}
-              aria-hidden={!showCollapsedMask}
+              animate={{ height: targetHeight }}
+              transition={shouldAnimateHeight ? USER_MESSAGE_LAYOUT_TRANSITION : { duration: 0 }}
+              onAnimationComplete={handleHeightAnimationComplete}
             >
-              <motion.span
-                className="agent-user-message-chevron-motion"
-                animate={{ opacity: showExpandArrow ? 1 : 0, y: showExpandArrow ? 0 : 6 }}
+              <InlineMentionText
+                ref={textRef}
+                text={message.content ?? ""}
+                className="agent-user-message-preview-text"
+                onOpenMentionChapter={onOpenMentionChapter}
+              />
+            </motion.div>
+          ) : (
+            <div
+              className="agent-user-message-content-viewport"
+              data-unmeasured-clamped={!isExpanded ? "true" : undefined}
+            >
+              <InlineMentionText
+                ref={textRef}
+                text={message.content ?? ""}
+                className="agent-user-message-preview-text"
+                onOpenMentionChapter={onOpenMentionChapter}
+              />
+            </div>
+          )}
+          {canToggle ? (
+            <>
+              <motion.div
+                className="agent-user-message-expand-overlay"
+                initial={false}
+                animate={{ opacity: showCollapsedMask ? 1 : 0 }}
                 transition={USER_MESSAGE_AFFORDANCE_TRANSITION}
+                aria-hidden={!showCollapsedMask}
               >
-                <ChevronDown
-                  size={14}
-                  className="agent-user-message-expand-icon"
-                />
-              </motion.span>
-            </motion.div>
-            <motion.div
-              className="agent-user-message-collapse-indicator"
-              initial={false}
-              animate={{
-                height: isExpanded ? "auto" : 0,
-                marginTop: isExpanded ? 6 : 0,
-                opacity: isExpanded ? 1 : 0,
-                y: isExpanded ? 0 : -4,
-              }}
-              transition={USER_MESSAGE_AFFORDANCE_TRANSITION}
-              aria-hidden={!isExpanded}
-            >
-              <motion.span
-                className="agent-user-message-chevron-motion"
-                animate={{ rotate: isExpanded ? 180 : 0 }}
-                transition={USER_MESSAGE_LAYOUT_TRANSITION}
+                <motion.span
+                  className="agent-user-message-chevron-motion"
+                  animate={{ opacity: showExpandArrow ? 1 : 0, y: showExpandArrow ? 0 : 6 }}
+                  transition={USER_MESSAGE_AFFORDANCE_TRANSITION}
+                >
+                  <ChevronDown
+                    size={14}
+                    className="agent-user-message-expand-icon"
+                  />
+                </motion.span>
+              </motion.div>
+              <motion.div
+                className="agent-user-message-collapse-indicator"
+                initial={false}
+                animate={{
+                  height: isExpanded ? "auto" : 0,
+                  marginTop: isExpanded ? 6 : 0,
+                  opacity: isExpanded ? 1 : 0,
+                  y: isExpanded ? 0 : -4,
+                }}
+                transition={USER_MESSAGE_AFFORDANCE_TRANSITION}
+                aria-hidden={!isExpanded}
               >
-                <ChevronDown size={14} />
-              </motion.span>
-            </motion.div>
-          </>
-        ) : null}
+                <motion.span
+                  className="agent-user-message-chevron-motion"
+                  animate={{ rotate: isExpanded ? 180 : 0 }}
+                  transition={USER_MESSAGE_LAYOUT_TRANSITION}
+                >
+                  <ChevronDown size={14} />
+                </motion.span>
+              </motion.div>
+            </>
+          ) : null}
+        </TavernDisplay>
       </MessageCardShell>
     </UserMessageShell>
   );

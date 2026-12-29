@@ -1,3 +1,4 @@
+// Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 /**
  * API Client
  *
@@ -1652,6 +1653,8 @@ function transformWorldInfoEntry(raw: Record<string, unknown>): WorldInfoEntry {
   return {
     id: raw.id as string,
     worldInfoId: raw.world_info_id as string,
+    bookId: raw.book_id as string | null,
+    activation: raw.activation as WorldInfoEntry["activation"],
     uid: raw.uid as number,
     name: raw.name as string,
     order: raw.order as number,
@@ -1667,6 +1670,8 @@ function transformWorldInfoEntryBrief(raw: Record<string, unknown>): WorldInfoEn
   return {
     id: raw.id as string,
     worldInfoId: raw.world_info_id as string,
+    bookId: raw.book_id as string | null,
+    activation: raw.activation as WorldInfoEntry["activation"],
     uid: raw.uid as number,
     name: raw.name as string,
     order: raw.order as number,
@@ -1729,6 +1734,7 @@ export async function fetchWorldInfoEntries(
   });
   const data = response.data;
   return {
+    books: data.books,
     items: (data.items as Record<string, unknown>[]).map(transformWorldInfoEntryBrief),
     total: data.total,
   };
@@ -1753,6 +1759,7 @@ export async function createWorldInfoEntry(
   data: WorldInfoEntryCreate,
 ): Promise<WorldInfoEntry> {
   const response = await apiClient.post(`/world-info/${worldInfoId}/entries`, {
+    book_id: data.bookId,
     name: data.name,
     content: data.content ?? "",
     token_count: data.tokenCount ?? 0,
@@ -1769,6 +1776,7 @@ export async function updateWorldInfoEntry(
   data: WorldInfoEntryUpdate,
 ): Promise<WorldInfoEntry> {
   const response = await apiClient.patch(`/world-info-entries/${entryId}`, {
+    activation: data.activation,
     name: data.name,
     content: data.content,
     token_count: data.tokenCount,

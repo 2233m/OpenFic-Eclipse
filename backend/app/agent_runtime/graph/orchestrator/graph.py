@@ -1,3 +1,4 @@
+# Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
@@ -37,6 +38,8 @@ from app.agent_runtime.tools.hooks.skill_refresh import skill_refresh_post_hook
 from app.agent_runtime.tools.hooks.world_entry_refresh import world_entry_refresh_post_hook
 from app.agent_runtime.types import ReactAgentConfig, TerminationCondition
 from app.models.clients.model_factory import ModelConfig, create_chat_model
+from app.storage.services.tavern_presets import load_active_preset
+from app.storage.services.world_books import load_project_entries
 
 DEFAULT_PRIMARY_TOOL_CATEGORIES = (
     "orchestration",
@@ -178,17 +181,26 @@ async def primary_node(
     client_model_config = to_client_model_config(runtime_model_config)
     client_model_config["session_id"] = state.get("session_id")
     db_session = configurable.get("db_session")
+    preset = None
     if db_session is not None:
         from dataclasses import asdict
         from app.agent_runtime.timeout_settings import load_agent_timeout_settings
         client_model_config.update(asdict(await load_agent_timeout_settings(db_session)))
+        preset = await load_active_preset(db_session)
+        if preset:
+            client_model_config.update(preset.overrides())
     model_config = ModelConfig(**client_model_config)
     model = create_chat_model(model_config)
     from app.plugins.runtime import dispatch as plugin_dispatch, selected_graph
     db_session = configurable.get("db_session")
     plugin_event = {"sessionId": state.get("session_id"), "projectId": state.get("project_id")}
     await plugin_dispatch("turn.start", plugin_event, db_session, runtime=dict(state))
-    custom_graph = await selected_graph(state, config, model)
+    from app.agent_runtime.context.tavern_chat import wrap_chat
+    entries = (
+        await load_project_entries(db_session, state["project_id"])
+        if db_session is not None and state.get("project_id") else None
+    )
+    custom_graph = await selected_graph(state, config, wrap_chat(model, preset, entries))
     if custom_graph is not None:
         await custom_graph.ainvoke(
             {"messages": await _primary_messages(state, db_session), "iteration_count": 0,
@@ -206,6 +218,8 @@ async def primary_node(
     tool_state["referenced_skill_ids"] = list(referenced_skill_ids)
 
     agent_config = ReactAgentConfig(
+        tavern_preset=preset,
+        world_entries=entries,
         name=agent_key,
         tools=cast(
             list[BaseTool],

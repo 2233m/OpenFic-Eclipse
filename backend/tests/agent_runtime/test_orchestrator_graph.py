@@ -1,3 +1,4 @@
+# Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -221,6 +222,14 @@ def mock_context_settings():
         patch(
             "app.agent_runtime.graph.react_agent.load_context_settings",
             new=AsyncMock(return_value=ContextSettings()),
+        ),
+        patch(
+            "app.agent_runtime.graph.orchestrator.graph.load_project_entries",
+            new=AsyncMock(return_value=[]),
+        ),
+        patch(
+            "app.agent_runtime.graph.orchestrator.graph.load_active_preset",
+            new=AsyncMock(return_value=None),
         ),
         patch(
             "app.agent_runtime.timeout_settings.load_agent_timeout_settings",

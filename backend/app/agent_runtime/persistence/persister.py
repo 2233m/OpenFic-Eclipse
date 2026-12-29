@@ -1,3 +1,4 @@
+# Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 """MessagePersister: 订阅 LangGraph astream_events 写库。"""
 
 import json
@@ -243,6 +244,11 @@ class MessagePersister:
         if not tool_calls:
             tool_calls = self._extract_output_tool_calls(output, run_id=run_id)
 
+        from app.agent_runtime.context.tavern_turn import TRANSPORT_TAG, delivery
+        if TRANSPORT_TAG in (event.get("tags") or []):
+            delivered = delivery(tool_calls)
+            if delivered:
+                content, tool_calls, metadata = delivered, [], {}
         if not content and not reasoning and not tool_calls and not metadata:
             return
 

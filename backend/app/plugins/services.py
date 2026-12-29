@@ -1,3 +1,4 @@
+# Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 """Plugin-scoped persistence, secrets, files, HTTP and model services."""
 
 import base64
@@ -236,9 +237,17 @@ class PluginModels:
             for k, v in options.items()
             if k in {"temperature", "max_tokens", "top_p"}
         }
-        return create_chat_model(
+        from app.agent_runtime.context.tavern_chat import load_chat, wrap_chat
+
+        preset, entries = await load_chat(
+            self.context.data._session, self.context._private_runtime.get("project_id")
+        )
+        if preset:
+            safe_options.update(preset.overrides())
+        model = create_chat_model(
             ModelConfig(**{**to_client_model_config(config), **safe_options})
         )
+        return wrap_chat(model, preset, entries)
 
     async def complete(self, messages: list[dict], model_id=None, **options):
         from langchain_core.messages import convert_to_messages
@@ -259,6 +268,13 @@ class PluginModels:
             load_llm_invoke_settings,
         )
 
+        from app.agent_runtime.context.tavern_chat import TavernChat, load_chat, wrap_chat
+
+        if not isinstance(model, TavernChat):
+            preset, entries = await load_chat(
+                self.context.data._session, self.context._private_runtime.get("project_id")
+            )
+            model = wrap_chat(model, preset, entries)
         return await invoke_model_with_retry(
             model,
             messages,

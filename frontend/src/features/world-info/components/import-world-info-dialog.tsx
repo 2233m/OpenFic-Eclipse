@@ -1,3 +1,4 @@
+// Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 import {
   Badge,
   Box,
@@ -25,7 +26,7 @@ interface ImportWorldInfoDialogProps {
   open: boolean;
   worldInfoId: string | null;
   onOpenChange: (open: boolean) => void;
-  onSuccess?: (importedCount: number) => void;
+  onSuccess?: (importedCount: number, bookId?: string | null) => void;
 }
 
 type Step = "select" | "preview" | "importing" | "complete";
@@ -42,7 +43,7 @@ export function ImportWorldInfoDialog({
   const [error, setError] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [previewData, setPreviewData] = useState<WorldInfoImportPreviewResponse | null>(null);
-  const [mode, setMode] = useState<WorldInfoImportMode>("append");
+  const [mode, setMode] = useState<WorldInfoImportMode>("book");
   const [importProgress, setImportProgress] = useState(0);
   const [importStage, setImportStage] = useState("");
   const [currentEntry, setCurrentEntry] = useState(0);
@@ -56,7 +57,7 @@ export function ImportWorldInfoDialog({
     setError(null);
     setFile(null);
     setPreviewData(null);
-    setMode("append");
+    setMode("book");
     setImportProgress(0);
     setImportStage("");
     setCurrentEntry(0);
@@ -141,7 +142,7 @@ export function ImportWorldInfoDialog({
       if (result) {
         setImportedCount(result.imported_count);
         setStep("complete");
-        onSuccess?.(result.imported_count);
+        onSuccess?.(result.imported_count, result.book_id);
       }
     } catch (importError) {
       const message =
@@ -288,6 +289,9 @@ export function ImportWorldInfoDialog({
                     onValueChange={(value) => setMode(value as WorldInfoImportMode)}
                     size="2"
                   >
+                    <SegmentedControl.Item value="book">
+                      {t("worldInfo.importBook")}
+                    </SegmentedControl.Item>
                     <SegmentedControl.Item value="append">
                       {t("worldInfo.importModeAppend")}
                     </SegmentedControl.Item>
@@ -301,9 +305,11 @@ export function ImportWorldInfoDialog({
                     color="gray"
                     mt="2"
                   >
-                    {mode === "append"
-                      ? t("worldInfo.importModeAppendDesc")
-                      : t("worldInfo.importModeOverwriteDesc")}
+                    {mode === "book"
+                      ? t("worldInfo.importBookHint")
+                      : mode === "append"
+                        ? t("worldInfo.importModeAppendDesc")
+                        : t("worldInfo.importModeOverwriteDesc")}
                   </Text>
                 </Box>
                 <ScrollArea className="world-info-import-preview-scroll">

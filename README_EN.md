@@ -10,6 +10,8 @@
 
 [中文](./README.md) | English
 
+> **Unofficial Modified Edition (OpenFic Eclipse)** This repository is an unofficial modified version based on [syrizelink/OpenFic](https://github.com/syrizelink/OpenFic), modified and maintained by 2233m in 2026. It is not affiliated with or endorsed by the original OpenFic authors. Licensed under [Apache License 2.0](./LICENSE). See [MODIFICATIONS.md](./MODIFICATIONS.md) for the list of changes.
+
 **OpenFic** is an all-in-one, cross-platform, AI-native writing tool built for fiction authors. It helps you build world, design characters, and shape custom workflows, so the Agent fits your writing process instead of forcing you into its own.
 
 ![Demo Screenshot](./demo.png)

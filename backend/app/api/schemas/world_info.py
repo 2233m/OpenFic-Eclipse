@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 """
 WorldInfo API Schemas - 世界书请求/响应模型。
 """
@@ -6,6 +7,8 @@ WorldInfo API Schemas - 世界书请求/响应模型。
 from datetime import datetime
 
 from pydantic import BaseModel, Field
+
+from app.storage.services.world_books import Activation
 
 
 class WorldInfoResponse(BaseModel):
@@ -33,9 +36,21 @@ class WorldInfoListResponse(BaseModel):
 # ============== 世界书条目 Schemas ==============
 
 
+class WorldBookResponse(BaseModel):
+    id: str
+    name: str
+    enabled: bool
+    model_config = {"from_attributes": True}
+
+
+class WorldBookUpdate(BaseModel):
+    enabled: bool
+
+
 class WorldInfoEntryCreate(BaseModel):
     """创建世界书条目请求。"""
 
+    book_id: str | None = None
     name: str = Field(min_length=1, max_length=200, description="条目名称")
     content: str = Field(default="", description="条目内容")
     token_count: int = Field(default=0, ge=0, description="Token 数量")
@@ -45,6 +60,7 @@ class WorldInfoEntryCreate(BaseModel):
 class WorldInfoEntryUpdate(BaseModel):
     """更新世界书条目请求。"""
 
+    activation: Activation | None = None
     name: str | None = Field(default=None, min_length=1, max_length=200)
     content: str | None = None
     token_count: int | None = Field(default=None, ge=0)
@@ -85,6 +101,8 @@ class WorldInfoEntryBatchDeleteResponse(BaseModel):
 class WorldInfoEntryResponse(BaseModel):
     """世界书条目响应。"""
 
+    book_id: str | None = None
+    activation: Activation | None = None
     id: str = Field(description="条目 ID")
     world_info_id: str = Field(description="所属世界书 ID")
     uid: int = Field(description="用户可见序列号")
@@ -102,6 +120,8 @@ class WorldInfoEntryResponse(BaseModel):
 class WorldInfoEntryBriefResponse(BaseModel):
     """世界书条目轻量响应（列表用，不含 content）。"""
 
+    book_id: str | None = None
+    activation: Activation | None = None
     id: str = Field(description="条目 ID")
     world_info_id: str = Field(description="所属世界书 ID")
     uid: int = Field(description="用户可见序列号")
@@ -118,6 +138,7 @@ class WorldInfoEntryBriefResponse(BaseModel):
 class WorldInfoEntryBriefListResponse(BaseModel):
     """世界书条目轻量列表响应。"""
 
+    books: list[WorldBookResponse] = Field(default_factory=list)
     items: list[WorldInfoEntryBriefResponse] = Field(description="条目列表")
     total: int = Field(description="总数")
 

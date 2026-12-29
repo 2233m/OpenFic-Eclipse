@@ -1,3 +1,4 @@
+// Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 /**
  * Entry List Component
  *
@@ -51,6 +52,7 @@ import { ProjectSelectField } from "@/components";
 import { ContextMenu, type ContextMenuItem } from "@/components/context-menu";
 import { usePluginMenuItems } from "@/features/plugins/menu-items";
 import type { Project } from "@/lib/project.types";
+import type { WorldBook } from "@/lib/world-info.types";
 import type { WorldInfoEntryBrief } from "@/lib/world-info.types";
 
 import { useWorldInfoStore } from "../store/use-world-info-store";
@@ -63,6 +65,7 @@ import {
 } from "./entry-list-drag";
 import { EntryListItem } from "./entry-list-item";
 import { EntrySearchPopover } from "./entry-search-popover";
+import { BookSelector, ActivationEditor } from "./world-book-controls";
 
 /** 排序字段 */
 type SortField = "order" | "uid" | "tokenCount" | "name";
@@ -72,6 +75,9 @@ type SortDirection = "asc" | "desc";
 const VIRTUAL_LIST_OVERSCAN = 320;
 
 interface EntryListProps {
+  books: WorldBook[];
+  bookId: string;
+  onSelectBook: (id: string) => void;
   projects: Project[];
   currentProjectId: string;
   onSelectProject: (projectId: string) => void;
@@ -114,6 +120,9 @@ interface ContextMenuPosition {
 }
 
 export function EntryList({
+  books,
+  bookId,
+  onSelectBook,
   projects,
   currentProjectId,
   onSelectProject,
@@ -136,6 +145,7 @@ export function EntryList({
 }: EntryListProps) {
   const { t } = useTranslation();
   const { currentEntryId, searchQuery, setSearchQuery, currentWorldInfoId } = useWorldInfoStore();
+  const [ruleEntry, setRuleEntry] = useState<WorldInfoEntryBrief | null>(null);
   const [contextMenuPos, setContextMenuPos] = useState<ContextMenuPosition | null>(null);
   const [contextMenuEntryId, setContextMenuEntryId] = useState<string | null>(null);
   const [isMultiSelect, setIsMultiSelect] = useState(false);
@@ -383,6 +393,16 @@ export function EntryList({
     if (!contextMenuEntry) return [];
 
     return [
+      ...(contextMenuEntry.activation
+        ? [
+            {
+              id: "activation",
+              label: t("worldInfo.activation"),
+              icon: ListChecks,
+              onClick: () => setRuleEntry(contextMenuEntry),
+            },
+          ]
+        : []),
       {
         id: "pin",
         label: t("worldInfo.pinEntry"),
@@ -655,6 +675,12 @@ export function EntryList({
             direction="column"
             gap="2"
           >
+            {ruleEntry && (
+              <ActivationEditor
+                entry={ruleEntry}
+                close={() => setRuleEntry(null)}
+              />
+            )}
             <ProjectSelectField
               projects={projects}
               value={currentProjectId}
@@ -662,6 +688,15 @@ export function EntryList({
               showNoneOption={false}
               placeholder={t("worldInfo.selectProject")}
             />
+            {!!books.length && currentWorldInfoId && (
+              <BookSelector
+                books={books}
+                id={bookId}
+                onChange={onSelectBook}
+                worldId={currentWorldInfoId}
+                count={entries.length}
+              />
+            )}
 
             <Flex
               gap="2"

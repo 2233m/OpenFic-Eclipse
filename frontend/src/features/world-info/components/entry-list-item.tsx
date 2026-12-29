@@ -1,3 +1,4 @@
+// Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 /**
  * Entry List Item Component
  *
@@ -413,7 +414,16 @@ function EntryListItemComponent({
                 color={isDarkPressed ? undefined : "gray"}
                 style={{ color: isDarkPressed ? textColor : undefined }}
               >
-                · {formatRelativeTime(entry.updatedAt)}
+                ·{" "}
+                {entry.activation
+                  ? t(
+                      entry.activation.constant
+                        ? "worldInfo.constant"
+                        : entry.activation.keys.length
+                          ? "worldInfo.keyword"
+                          : "worldInfo.manual",
+                    )
+                  : formatRelativeTime(entry.updatedAt)}
               </Text>
             </Flex>
           </Flex>
@@ -441,6 +451,7 @@ export const EntryListItem = memo(
   EntryListItemComponent,
   (prev, next) =>
     prev.entry.id === next.entry.id &&
+    prev.entry.activation === next.entry.activation &&
     prev.entry.name === next.entry.name &&
     prev.entry.tokenCount === next.entry.tokenCount &&
     prev.entry.isEnabled === next.entry.isEnabled &&

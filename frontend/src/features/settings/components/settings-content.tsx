@@ -1,3 +1,4 @@
+// Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 import { Badge, Box, Flex, IconButton, Text } from "@radix-ui/themes";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
@@ -43,6 +44,7 @@ import { SessionSettings } from "../components/session-settings";
 import { SettingsPluginIcon, SettingsSidebar } from "../components/settings-sidebar";
 import { SkillsSettings } from "../components/skills-settings";
 import { SummarySettings } from "../components/summary-settings";
+import { TavernPresetsSettings } from "./tavern-presets-settings";
 import { WebSearchSettings } from "../components/web-search-settings";
 import { useAgentSettingsLock } from "../lib/agent-settings-lock";
 import { fetchAgentTools, fetchSettings, updateSettings } from "../lib/settings-api";
@@ -99,6 +101,7 @@ const CATEGORY_TITLE_KEY_MAP: Record<SettingsCategory, string> = {
   summary: "settings.summary",
   "agent-tools": "settings.agentTools",
   "web-search": "settings.webSearch",
+  "tavern-presets": "tavern.title",
   "quick-prompts": "settingsExtra.quickPrompts.title",
   rules: "settings.rules",
   skills: "settings.skills",
@@ -324,6 +327,7 @@ export function SettingsContent({
     activeCategory === "context" ||
     activeCategory === "summary" ||
     activeCategory === "agent-tools" ||
+    activeCategory === "tavern-presets" ||
     activeCategory === "web-search" ||
     activeCategory === "advanced";
   const isMobileListView = isMobile && mobileView === "list";
@@ -561,6 +565,12 @@ export function SettingsContent({
               />
             ) : null}
             {activeCategory === "web-search" ? <WebSearchSettings /> : null}
+            {activeCategory === "tavern-presets" ? (
+              <TavernPresetsSettings
+                locked={isAgentSettingsLocked}
+                loadingLock={isAgentSettingsLockLoading}
+              />
+            ) : null}
             {activeCategory === "quick-prompts" ? (
               <QuickPromptsSettings
                 mobilePage={mobileSubpage}

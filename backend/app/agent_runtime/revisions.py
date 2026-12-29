@@ -1,3 +1,4 @@
+# Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 """Agent runtime business revisions and rollback helpers."""
 
 from __future__ import annotations
@@ -94,6 +95,8 @@ class WorldEntryImage:
     content: str
     token_count: int
     is_enabled: bool
+    book_id: str | None = None
+    activation: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -570,6 +573,8 @@ def _image_from_world_entry(entry: WorldInfoEntry, project_id: str) -> WorldEntr
         order=entry.order,
         content=entry.content,
         token_count=entry.token_count,
+        book_id=getattr(entry, "book_id", None),
+        activation=getattr(entry, "activation", None),
         is_enabled=entry.is_enabled,
     )
 
@@ -588,6 +593,8 @@ def _image_from_world_entry_snapshot(
         order=snapshot.entry_order or 1,
         content=snapshot.content or "",
         token_count=snapshot.token_count or 0,
+        book_id=snapshot.book_id,
+        activation=snapshot.activation,
         is_enabled=snapshot.is_enabled if snapshot.is_enabled is not None else True,
     )
 
@@ -619,6 +626,8 @@ async def _snapshot_from_world_entry_image(
         content=content,
         content_blob_id=content_blob_id,
         token_count=image.token_count,
+        book_id=image.book_id,
+        activation=image.activation,
         is_enabled=image.is_enabled,
     )
 def _world_entry_has_changed(
@@ -634,6 +643,8 @@ def _world_entry_has_changed(
         or before.order != after.order
         or before.content != after.content
         or before.token_count != after.token_count
+        or before.book_id != after.book_id
+        or before.activation != after.activation
         or before.is_enabled != after.is_enabled
     )
 
@@ -1220,6 +1231,8 @@ async def rollback_revision_for_session(
                     order=after_entry_image.order,
                     content=after_entry_image.content,
                     token_count=after_entry_image.token_count,
+                    book_id=after_entry_image.book_id,
+                    activation=after_entry_image.activation,
                     is_enabled=after_entry_image.is_enabled,
                 ),
             )
@@ -1230,6 +1243,8 @@ async def rollback_revision_for_session(
             current_entry.order = after_entry_image.order
             current_entry.content = after_entry_image.content
             current_entry.token_count = after_entry_image.token_count
+            current_entry.book_id = after_entry_image.book_id
+            current_entry.activation = after_entry_image.activation
             current_entry.is_enabled = after_entry_image.is_enabled
             current_entry.updated_at = datetime.now(UTC)
             await world_info_entry_repo.update_entry(session, current_entry)

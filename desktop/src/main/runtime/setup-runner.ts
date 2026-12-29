@@ -1,4 +1,6 @@
+// Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 import { app, type WebContents } from "electron";
+import { bundledPython } from "./bundled.js";
 import { stat } from "node:fs/promises";
 import { IpcChannels, type SetupProgressEvent } from "../../shared/ipc.js";
 import { describeDownloadProgress, ensurePortablePython, inspectPortablePython, resolveRuntimeDir } from "./python.js";
@@ -26,6 +28,10 @@ function markDone(webContents: WebContents, step: SetupProgressEvent["step"]): v
 
 export async function installLocalRuntime(webContents: WebContents, installDir: string): Promise<string> {
   const runtimeDir = resolveRuntimeDir(installDir);
+  if (bundledPython()) {
+    markDone(webContents, "install-openfic");
+    return runtimeDir;
+  }
   let currentStep: SetupProgressEvent["step"] | null = null;
 
   const beginStep = (step: SetupProgressEvent["step"], message: string) => {
@@ -71,6 +77,7 @@ export interface LocalRuntimeInspection {
 
 export async function inspectLocalRuntime(installDir: string): Promise<LocalRuntimeInspection> {
   const runtimeDir = resolveRuntimeDir(installDir);
+  if (bundledPython()) return { status: "ready", message: "日月版内置运行环境已就绪" };
   try {
     if (!(await stat(runtimeDir)).isDirectory()) {
       return { status: "incomplete", message: "运行环境路径不是目录" };
@@ -102,5 +109,5 @@ export async function startLocalBackendFromInstall(
   }
   throwIfAborted(signal);
   const runtimeDir = resolveRuntimeDir(installDir);
-  return startLocalOpenFicBackend(resolveVenvPythonPath(runtimeDir), app.getVersion(), startupProgress, signal, dataDir, accessKey);
+  return startLocalOpenFicBackend(bundledPython() ?? resolveVenvPythonPath(runtimeDir), app.getVersion(), startupProgress, signal, dataDir, accessKey);
 }

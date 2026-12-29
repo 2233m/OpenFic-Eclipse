@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
+# Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 """
 WorldInfoEntry 数据模型。
 """
 
 from datetime import UTC, datetime
 
+from sqlalchemy import JSON
 from sqlmodel import Field, SQLModel
 
 from app.core.ids import generate_id
@@ -37,6 +39,8 @@ class WorldInfoEntry(SQLModel, table=True):
     content: str = Field(default="")
     token_count: int = Field(default=0)
     is_enabled: bool = Field(default=True)
+    book_id: str | None = Field(default=None)
+    activation: dict | None = Field(default=None, sa_type=JSON)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 

@@ -1,4 +1,6 @@
+// Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 import {
+  BookMarked,
   Mic,
   Brain,
   Bell,
@@ -37,6 +39,7 @@ export type SettingsCategory =
   | "summary"
   | "agent-tools"
   | "web-search"
+  | "tavern-presets"
   | "quick-prompts"
   | "rules"
   | "skills"
@@ -113,6 +116,11 @@ export const SETTINGS_CATEGORY_ITEMS: SettingsCategoryItem[] = [
     labelKey: "settings.webSearch",
   },
   { id: "audio", icon: <Mic size={16} />, labelKey: "speech.title" },
+  {
+    id: "tavern-presets",
+    icon: <BookMarked size={16} />,
+    labelKey: "tavern.title",
+  },
   {
     id: "quick-prompts",
     icon: <PencilSparkles size={16} />,

@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
+# Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 """Materialized world-entry snapshots for a revision."""
 
 from datetime import UTC, datetime
 
 from sqlalchemy import UniqueConstraint
+from sqlalchemy import JSON
 from sqlmodel import Field, SQLModel
 
 from app.core.ids import generate_id
@@ -33,5 +35,7 @@ class RevisionWorldEntrySnapshot(SQLModel, table=True):
     )
     token_count: int | None = Field(default=None)
     is_enabled: bool | None = Field(default=None)
+    book_id: str | None = Field(default=None)
+    activation: dict | None = Field(default=None, sa_type=JSON)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC), index=True)
     updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

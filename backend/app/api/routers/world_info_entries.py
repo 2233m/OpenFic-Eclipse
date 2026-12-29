@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
+# Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 """
 WorldInfo Entries Router - 世界书条目 CRUD API。
 """
 
 import json
+from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
@@ -11,7 +13,10 @@ from fastapi.responses import StreamingResponse
 from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.storage.services.world_books import get_book, list_books
 from app.api.schemas.world_info import (
+    WorldBookResponse,
+    WorldBookUpdate,
     WorldInfoEntryBatchDeleteRequest,
     WorldInfoEntryBatchDeleteResponse,
     WorldInfoEntryBatchToggleRequest,
@@ -48,6 +53,8 @@ def _entry_to_response(entry) -> WorldInfoEntryResponse:
         WorldInfoEntryResponse。
     """
     return WorldInfoEntryResponse(
+        book_id=entry.book_id,
+        activation=entry.activation or {"constant": True},
         id=entry.id,
         world_info_id=entry.world_info_id,
         uid=entry.uid,
@@ -76,6 +83,8 @@ def _preview_entry_to_response(
 def _entry_to_brief_response(entry) -> WorldInfoEntryBriefResponse:
     """将 WorldInfoEntry 模型转换为轻量响应模型（不含 content）。"""
     return WorldInfoEntryBriefResponse(
+        book_id=entry.book_id,
+        activation=entry.activation or {"constant": True},
         id=entry.id,
         world_info_id=entry.world_info_id,
         uid=entry.uid,
@@ -86,6 +95,20 @@ def _entry_to_brief_response(entry) -> WorldInfoEntryBriefResponse:
         created_at=entry.created_at,
         updated_at=entry.updated_at,
     )
+
+
+@router.put("/world-info/{world_info_id}/books/{book_id}", response_model=WorldBookResponse)
+async def update_book(
+    world_info_id: str, book_id: str, data: WorldBookUpdate,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> WorldBookResponse:
+    try:
+        book = await get_book(session, world_info_id, book_id)
+    except NotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    book.enabled = data.enabled
+    await session.flush()
+    return WorldBookResponse.model_validate(book)
 
 
 # ============== 世界书条目端点 ==============
@@ -140,7 +163,7 @@ async def import_entries_stream(
     file: Annotated[UploadFile, File(description="SillyTavern 世界书 JSON 文件")],
     session: Annotated[AsyncSession, Depends(get_session)],
     mode: Annotated[
-        Literal["append", "overwrite"],
+        Literal["book", "append", "overwrite"],
         Query(description="导入模式"),
     ] = "append",
 ) -> StreamingResponse:
@@ -170,14 +193,17 @@ async def import_entries_stream(
                 progress = 35 + int(((index + 1) / total_entries) * 60)
                 yield f"data: {json.dumps({'type': 'progress', 'stage': 'importing_entries', 'progress': progress, 'current': index + 1, 'total': total_entries}, ensure_ascii=False)}\n\n"
 
-            result = await world_info_entry_service.import_entries(
-                session=session,
-                world_info_id=world_info_id,
-                entries=preview.entries,
-                mode=mode,
-            )
+            async with session.begin_nested():
+                result = await world_info_entry_service.import_entries(
+                    session=session,
+                    world_info_id=world_info_id,
+                    entries=preview.entries,
+                    mode=mode,
+                    book_name=Path(file.filename).stem,
+                )
 
             complete_event = {
+                "book_id": result.book_id,
                 "type": "complete",
                 "world_info_id": result.world_info_id,
                 "imported_count": result.imported_count,
@@ -232,6 +258,7 @@ async def create_entry(
         entry = await world_info_entry_service.create_entry(
             session,
             world_info_id,
+            book_id=data.book_id,
             name=data.name,
             content=data.content,
             token_count=data.token_count,
@@ -269,6 +296,7 @@ async def list_entries(
     try:
         entries = await world_info_entry_service.list_entries(session, world_info_id, q.strip())
         return WorldInfoEntryBriefListResponse(
+            books=[WorldBookResponse.model_validate(b) for b in await list_books(session, world_info_id)],
             items=[_entry_to_brief_response(entry) for entry in entries],
             total=len(entries),
         )
@@ -334,6 +362,7 @@ async def update_entry(
         entry = await world_info_entry_service.update_entry(
             session,
             entry_id,
+            activation=data.activation.model_dump() if data.activation else None,
             name=data.name,
             content=data.content,
             token_count=data.token_count,

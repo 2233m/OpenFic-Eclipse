@@ -1,0 +1,58 @@
+.tavern-settings {
+  overflow-wrap: anywhere;
+}
+.tavern-empty {
+  padding: var(--space-7) var(--space-4);
+  border: 1px dashed var(--gray-a6);
+  border-radius: var(--radius-4);
+  text-align: center;
+}
+.tavern-actions {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: var(--space-2) 0;
+  background: var(--color-panel-solid);
+  border-bottom: 1px solid var(--gray-a5);
+}
+.tavern-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: var(--space-3);
+}
+.tavern-fields label {
+  display: grid;
+  gap: var(--space-1);
+}
+.tavern-entry {
+  position: relative;
+  border-radius: var(--radius-3);
+  background: var(--gray-a2);
+  padding: var(--space-2) var(--space-3);
+}
+.tavern-entry summary {
+  cursor: pointer;
+  padding-right: 48px;
+  line-height: 24px;
+}
+.tavern-entry details[open] summary {
+  margin-bottom: var(--space-2);
+}
+.tavern-entry > button {
+  position: absolute;
+  right: var(--space-3);
+  top: 10px;
+}
+.tavern-history {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+.tavern-history::before,
+.tavern-history::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--gray-a5);
+}

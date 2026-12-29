@@ -1,3 +1,4 @@
+// Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 import { app, dialog, Menu, type BrowserWindow } from "electron";
 import { mkdir } from "node:fs/promises";
 import { registerAppScheme, handleAppProtocol, setRuntimeConfig } from "./protocol.js";
@@ -12,6 +13,7 @@ import {
 } from "./config.js";
 import { registerIpc } from "./ipc.js";
 import { throwIfAborted, waitForBackend } from "./health.js";
+import { bundledPython } from "./runtime/bundled.js";
 import { ensurePortablePython, resolveRuntimeDir } from "./runtime/python.js";
 import { ensureOpenFicRuntime, startLocalOpenFicBackend } from "./runtime/openfic.js";
 import { BackendLifecycle } from "./backend-lifecycle.js";
@@ -122,6 +124,16 @@ async function startLocalBackend(
   accessKey?: string,
 ): Promise<string | null> {
   throwIfAborted(signal);
+  const embedded = bundledPython();
+  if (embedded) {
+    await stopActiveBackend();
+    const { handle, maintenanceError } = await startLocalOpenFicBackend(
+      embedded, app.getVersion(), startupProgress, signal, dataDir, accessKey,
+    );
+    setBackend(handle);
+    setBackendBaseUrl(handle.baseUrl);
+    return maintenanceError;
+  }
   const runtimeDir = resolveRuntimeDir(installDir);
   startupProgress.begin({
     step: "check-runtime",

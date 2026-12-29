@@ -1,3 +1,4 @@
+# Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 """ReAct subgraph factory.
 
 Provides `create_react_agent` which builds an isolated ReAct (Reason + Act)
@@ -54,6 +55,8 @@ from app.agent_runtime.context.pruning import (
     prune_tool_outputs,
 )
 from app.agent_runtime.context.processors.to_langchain import to_langchain_messages
+from app.agent_runtime.context.tavern import apply_preset
+from app.agent_runtime.context.tavern_turn import FOLLOWUP, TRANSPORT, TRANSPORT_TAG, delivery, followup
 from app.agent_runtime.context.types import ContextMessage
 from app.agent_runtime.graph.llm_invoke import (
     EmptyResponseError,
@@ -103,6 +106,8 @@ def _add_messages(
 class ReactState(TypedDict, total=False):
     messages: Annotated[list[BaseMessage], _add_messages]
     iteration_count: int
+    tavern_phase: str
+    tavern_attempts: int
     is_done: bool
     final_output: Any
     tool_index: int
@@ -572,6 +577,8 @@ def _to_history_dict(m: BaseMessage) -> dict:
         )
         if isinstance(attachments, list):
             out["additional_kwargs"] = {"openfic_attachments": attachments}
+    if isinstance(m, AIMessage) and isinstance(response_metadata.get("openfic_eclipse_state"),dict):
+        out["eclipse_state"] = response_metadata["openfic_eclipse_state"]
     if isinstance(m, AIMessage) and m.tool_calls:
         out["tool_calls"] = list(m.tool_calls)
     if isinstance(m, AIMessage):
@@ -701,6 +708,8 @@ def create_react_agent(
         A compiled LangGraph ready for `ainvoke`.
     """
 
+    import random
+    tavern_seed = random.getrandbits(64)
     react_config = config  # 重命名以避免与 LangGraph node 的 config 参数冲突
     tools = react_config.tools
     tool_map: dict[str, BaseTool] = {t.name: t for t in tools}
@@ -708,7 +717,13 @@ def create_react_agent(
     max_iterations = react_config.max_iterations
 
     # Bind tools to model if provided
-    bound_model = model.bind_tools(tools) if model else None
+    preset = react_config.tavern_preset
+    transport = bool(preset and any(p.identifier=="ry-transport-tool" and p.enabled for p in preset.prompts))
+    def bind_chat(client):
+        if transport:
+            return client.bind_tools([*tools, TRANSPORT]).with_config(tags=[TRANSPORT_TAG])
+        return client.bind_tools(tools)
+    bound_model = bind_chat(model) if model else None
     active_audit: LLMCallAudit | None = None
 
     def update_skill_tool_references(referenced_skill_ids: Iterable[str]) -> None:
@@ -968,6 +983,7 @@ def create_react_agent(
                 )
                 transient_messages.append(HumanMessage(content=termination_hint))
 
+        phase = state.get("tavern_phase","") if state["iteration_count"] and not drained_injected_user_message else ""
         if context_parts is not None and effective_runtime_state is not None:
             runtime_db_session = cast("AsyncSession", db_session)
             context_settings = await load_context_settings(runtime_db_session)
@@ -999,7 +1015,10 @@ def create_react_agent(
                 )
                 _mark_history_dicts_pruned(node_messages, pruned_ids)
                 context_parts = pruned_context_parts
-            candidate_parts = [*context_parts, *transient_parts]
+            candidate_parts = apply_preset(
+                [*context_parts, *transient_parts], react_config.tavern_preset,
+                react_config.world_entries, seed=tavern_seed, raw_history=node_messages, phase=phase or "main",
+            )
             if await maybe_auto_compact(
                 state=effective_runtime_state,
                 agent_name=react_config.name,
@@ -1016,15 +1035,25 @@ def create_react_agent(
                     node_messages=node_messages,
                     db_session=runtime_db_session,
                 )
-                candidate_parts = [*context_parts, *transient_parts]
+                candidate_parts = apply_preset(
+                    [*context_parts, *transient_parts], react_config.tavern_preset,
+                    react_config.world_entries, seed=tavern_seed, raw_history=node_messages, phase=phase or "main",
+                )
             messages = to_langchain_messages(candidate_parts)
         else:
             messages.extend(transient_messages)
+            from app.agent_runtime.context.tavern_chat import prepare_chat
+            messages = prepare_chat(
+                messages, react_config.tavern_preset, react_config.world_entries,
+                seed=tavern_seed, phase=phase or "main",
+            )
+        if phase in FOLLOWUP:
+            messages.append(HumanMessage(content=FOLLOWUP[phase]))
 
         from app.plugins.runtime import dispatch as plugin_dispatch, model_messages
         plugin_runtime = dict(effective_runtime_state or runtime_state or {})
         messages = await model_messages(messages, db_session, runtime=plugin_runtime)
-        invocation_model = bound_model or model
+        invocation_model = model if phase else bound_model or model
         if state["iteration_count"] == 0:
             changed = False
             for tool in tools:
@@ -1033,18 +1062,22 @@ def create_react_agent(
                     tool.description = str(described["description"])
                     changed = True
             if changed and model:
-                invocation_model = model.bind_tools(tools)
+                invocation_model = bind_chat(model)
         step_event = await plugin_dispatch("turn.step", {"agent": react_config.name,
                                             "iteration": state["iteration_count"]},
                               db_session, runtime=plugin_runtime)
-        if step_event.get("model"):
+        selected_model = (preset.status_model if phase=="status" and preset else "") or step_event.get("model")
+        if selected_model:
             if db_session is None:
                 raise ValueError("Model-routing hooks require a runtime database session")
             from app.api.routers.agent_runtime import _resolve_model_config
             from app.models.clients.model_factory import create_chat_model, ModelConfig
             from app.agent_runtime.model_config import to_client_model_config
-            replacement = await _resolve_model_config(db_session, step_event["model"])
-            invocation_model = cast(Any, create_chat_model(ModelConfig(**to_client_model_config(replacement)))).bind_tools(tools)
+            replacement = await _resolve_model_config(db_session, selected_model)
+            if react_config.tavern_preset:
+                replacement.update(react_config.tavern_preset.overrides())
+            routed = create_chat_model(ModelConfig(**to_client_model_config(replacement)))
+            invocation_model = routed if phase else bind_chat(routed)
         audit = await _start_audit(configurable, messages)
         active_audit = audit
         try:
@@ -1081,6 +1114,11 @@ def create_react_agent(
                 id_seed=f"{react_config.name}:{state['iteration_count']}",
             ),
         )
+        delivered = delivery(recovered_tool_calls) if transport and not phase else None
+        if delivered:
+            response.content = delivered
+            response.additional_kwargs = {}
+            recovered_tool_calls = []
         if isinstance(getattr(response, "tool_calls", None), list) or isinstance(
             getattr(response, "invalid_tool_calls", None), list
         ):
@@ -1098,7 +1136,20 @@ def create_react_agent(
             if not response.tool_calls:
                 await _finish_active_audit()
 
+        attempts = state.get("tavern_attempts", 0) + 1 if phase == "continue" else 0
+        next_phase = ""
+        if (
+            not recovered_tool_calls
+            and termination.mode == "no_tool_call"
+            and state["iteration_count"] + 1 < max_iterations
+        ):
+            next_phase = followup(
+                preset, extract_text_content(response.content), phase, attempts,
+                is_output_truncated(response),
+            )
         update: dict[str, Any] = {
+            "tavern_phase": next_phase,
+            "tavern_attempts": attempts,
             "messages": [response],
             "iteration_count": state["iteration_count"] + 1,
             "tool_outcomes": Overwrite([]),
@@ -1613,6 +1664,8 @@ def create_react_agent(
         if state.get("is_done"):
             return "__end__"
 
+        if state.get("tavern_phase") and state["iteration_count"] < max_iterations:
+            return "llm_call"
         if termination.mode == "no_tool_call":
             return "__end__"
 

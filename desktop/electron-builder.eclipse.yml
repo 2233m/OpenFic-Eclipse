@@ -1,0 +1,29 @@
+appId: com.openfic.eclipse.local
+productName: OpenFic Eclipse
+copyright: Copyright © 2026 Syrize · Local Eclipse edition
+directories:
+  output: dist-electron/eclipse
+electronLanguages:
+  - en-US
+  - zh-CN
+files:
+  - dist/**/*
+  - package.json
+extraResources:
+  - from: ../frontend/dist
+    to: frontend-dist
+  - from: ../.openfic-dev/mac-arm64/runtime
+    to: eclipse-runtime
+  - from: ../docs/tavern-presets.md
+    to: Eclipse-Guide.md
+  - from: node_modules/electron/LICENSE
+    to: Electron-LICENSE.txt
+  - from: node_modules/electron/dist/LICENSES.chromium.html
+    to: LICENSES.chromium.html
+mac:
+  icon: resources/icons/openfic.svg
+  target:
+    - dmg
+  artifactName: OpenFic-Eclipse-${version}-mac-${arch}.${ext}
+  category: public.app-category.productivity
+  identity: null

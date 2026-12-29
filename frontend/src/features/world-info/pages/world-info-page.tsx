@@ -1,3 +1,4 @@
+// Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 /**
  * World Info Page
  *
@@ -216,6 +217,25 @@ export function WorldInfoPage() {
   });
 
   const entries = useMemo(() => entriesData?.items ?? [], [entriesData?.items]);
+  const [bookSelection, setBookSelection] = useState<{ worldId: string; id: string } | null>(null);
+  const books = entriesData?.books ?? [];
+  const fallback = entries.some((e) => !e.bookId) ? "" : (books[0]?.id ?? "");
+  const chosen = bookSelection?.worldId === currentWorldInfoId ? bookSelection.id : fallback;
+  const bookId = !chosen || books.some((b) => b.id === chosen) ? chosen : fallback;
+  const visibleEntries = useMemo(
+    () => entries.filter((e) => (e.bookId ?? "") === bookId),
+    [entries, bookId],
+  );
+  const selectBook = (id: string) => {
+    if (!currentWorldInfoId) return;
+    setBookSelection({ worldId: currentWorldInfoId, id });
+    setCurrentEntry(entries.find((e) => (e.bookId ?? "") === id)?.id ?? null);
+  };
+  useEffect(() => {
+    const entry = entries.find((e) => e.id === currentEntryId);
+    if (currentWorldInfoId && entry)
+      setBookSelection({ worldId: currentWorldInfoId, id: entry.bookId ?? "" });
+  }, [entries, currentEntryId, currentWorldInfoId]);
   const entityTabs = useEntityTabs(
     "world-info",
     currentProjectId,
@@ -285,6 +305,8 @@ export function WorldInfoPage() {
     (entry: WorldInfoEntry): WorldInfoEntryBrief => ({
       id: entry.id,
       worldInfoId: entry.worldInfoId,
+      bookId: entry.bookId,
+      activation: entry.activation,
       uid: entry.uid,
       name: entry.name,
       order: entry.order,
@@ -338,6 +360,7 @@ export function WorldInfoPage() {
   const createEntryMutation = useMutation({
     mutationFn: (name: string) =>
       createWorldInfoEntry(currentWorldInfoId!, {
+        bookId: bookId || undefined,
         name,
       }),
     onSuccess: (newEntry) => {
@@ -483,6 +506,11 @@ export function WorldInfoPage() {
     }
   }, [entryToDelete, deleteEntryMutation]);
 
+  // Drag positions are local to the selected book. The API still uses project-wide order.
+  const bookOrder = useMemo(
+    () => visibleEntries.map((item) => item.order).sort((a, b) => a - b),
+    [visibleEntries],
+  );
   /** 乐观更新条目顺序 */
   const handleReorderEntries = useCallback(
     (reorderedEntries: WorldInfoEntryBrief[]) => {
@@ -497,19 +525,30 @@ export function WorldInfoPage() {
           }
           return {
             ...oldData,
-            items: mergeWorldInfoEntryOrder(oldData, reorderedEntries)?.items ?? oldData.items,
+            items:
+              mergeWorldInfoEntryOrder(
+                oldData,
+                reorderedEntries.map((item, index) => ({
+                  ...item,
+                  order: bookOrder[index] ?? item.order,
+                })),
+              )?.items ?? oldData.items,
           };
         },
       );
     },
-    [currentWorldInfoId, queryClient],
+    [currentWorldInfoId, queryClient, bookOrder],
   );
 
   /** 保存单条拖拽排序 */
   const handleSaveDragOrder = useCallback(
     async (entryId: string, newOrder: number) => {
       try {
-        await moveWorldInfoEntry(entryId, newOrder);
+        await moveWorldInfoEntry(entryId, bookOrder[newOrder - 1] ?? newOrder);
+        if (books.length)
+          await queryClient.invalidateQueries({
+            queryKey: ["world-info-entries", currentWorldInfoId],
+          });
         toast.success(t("worldInfo.entryOrderUpdated"));
       } catch (error) {
         console.error("Failed to save drag order:", error);
@@ -519,7 +558,7 @@ export function WorldInfoPage() {
         });
       }
     },
-    [currentWorldInfoId, queryClient, t],
+    [currentWorldInfoId, queryClient, t, bookOrder, books.length],
   );
 
   /** 处理排序切换 */
@@ -538,7 +577,7 @@ export function WorldInfoPage() {
   /** 将条目置顶，本质为一次排序操作 */
   const handlePinEntry = useCallback(
     (entry: WorldInfoEntryBrief) => {
-      const orderedEntries = [...entries].sort((a, b) => a.order - b.order);
+      const orderedEntries = [...visibleEntries].sort((a, b) => a.order - b.order);
       const currentIndex = orderedEntries.findIndex((item) => item.id === entry.id);
       if (currentIndex <= 0) return;
 
@@ -554,7 +593,7 @@ export function WorldInfoPage() {
       handleReorderEntries(pinnedEntries);
       void handleSaveDragOrder(entry.id, 1);
     },
-    [entries, handleReorderEntries, handleSaveDragOrder],
+    [visibleEntries, handleReorderEntries, handleSaveDragOrder],
   );
 
   /** 批量删除条目 */
@@ -685,11 +724,15 @@ export function WorldInfoPage() {
   // 侧边栏内容
   const sidebarContent = currentProjectId ? (
     <EntryList
+      key={currentWorldInfoId + ":" + bookId}
+      books={books}
+      bookId={bookId}
+      onSelectBook={selectBook}
       projects={projects}
       currentProjectId={currentProjectId}
       onSelectProject={handleSelectProject}
       onImport={() => setImportDialogOpen(true)}
-      entries={entries}
+      entries={visibleEntries}
       onCreateEntry={handleCreateEntry}
       onSelectEntry={handleSelectEntry}
       onToggleEntry={handleToggleEntry}
@@ -1027,8 +1070,16 @@ export function WorldInfoPage() {
         open={importDialogOpen}
         worldInfoId={currentWorldInfoId}
         onOpenChange={setImportDialogOpen}
-        onSuccess={() => {
-          queryClient.invalidateQueries({ queryKey: ["world-info-entries", currentWorldInfoId] });
+        onSuccess={async (_, importedBook) => {
+          const data = await queryClient.fetchQuery({
+            queryKey: ["world-info-entries", currentWorldInfoId],
+            queryFn: () => fetchWorldInfoEntries(currentWorldInfoId!),
+            staleTime: 0,
+          });
+          if (importedBook && currentWorldInfoId) {
+            setBookSelection({ worldId: currentWorldInfoId, id: importedBook });
+            setCurrentEntry(data.items.find((e) => e.bookId === importedBook)?.id ?? null);
+          }
         }}
       />
 

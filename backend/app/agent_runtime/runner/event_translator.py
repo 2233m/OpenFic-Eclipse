@@ -1,3 +1,4 @@
+# Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 from langchain_core.messages import ToolMessage
 from langgraph.errors import GraphInterrupt
 
@@ -141,6 +142,12 @@ class EventTranslator:
         if kind == "on_chat_model_end":
             output = event.get("data", {}).get("output")
             events = self._extract_unrecoverable_tool_result_events(event, output)
+            from app.agent_runtime.context.tavern_turn import TRANSPORT_TAG, delivery
+            if TRANSPORT_TAG in (event.get("tags") or []):
+                text = delivery(recover_message_tool_calls(output,id_seed=str(event.get("run_id"))))
+                if text:
+                    events.append({"name":"agent:token","data":{"session_id":self.session_id,
+                        "run_id":event.get("run_id"),"content":text}})
             self._clear_streaming_tool_calls(event.get("run_id"))
             usage = self._extract_usage(output)
             if usage is not None:
@@ -202,6 +209,8 @@ class EventTranslator:
                     name=tool_name,
                 )
                 state["id"] = tool_call_id
+            if tool_name=="riyue_content" and "openfic_riyue_transport" in (event.get("tags") or []):
+                continue
             if not tool_call_id or not tool_name:
                 continue
             events.append(

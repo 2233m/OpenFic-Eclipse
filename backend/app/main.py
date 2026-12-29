@@ -1,3 +1,4 @@
+# Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 """
 OpenFic Backend - FastAPI Application Entry Point.
 """
@@ -29,6 +30,7 @@ from app.api.routers import (
     agent_memories,
     agent_rules,
     quick_prompts,
+    tavern_presets,
     agent_runtime,
     audit,
     background,
@@ -783,6 +785,7 @@ def create_app() -> FastAPI:
     app.include_router(collaboration.router, prefix=app_settings.api_v1_prefix)
     app.include_router(notes.router, prefix=app_settings.api_v1_prefix)
     app.include_router(commands.router, prefix=app_settings.api_v1_prefix)
+    app.include_router(tavern_presets.router, prefix=app_settings.api_v1_prefix)
     app.include_router(quick_prompts.router, prefix=app_settings.api_v1_prefix)
     app.include_router(characters.router, prefix=app_settings.api_v1_prefix)
     app.include_router(world_info.router, prefix=app_settings.api_v1_prefix)

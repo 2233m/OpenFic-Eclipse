@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 """
 测试配置。
 
@@ -27,6 +28,7 @@ from app.api.routers import (
     audio,
     agent_rules,
     quick_prompts,
+    tavern_presets,
     agent_definitions,
     agent_runtime,
     background,
@@ -118,6 +120,7 @@ def _create_test_app() -> FastAPI:
     test_app.include_router(prompt_chains.router, prefix="/api/v1")
     test_app.include_router(agent_definitions.router, prefix="/api/v1")
     test_app.include_router(agent_rules.router, prefix="/api/v1")
+    test_app.include_router(tavern_presets.router, prefix="/api/v1")
     test_app.include_router(quick_prompts.router, prefix="/api/v1")
     test_app.include_router(retrieval_index.router, prefix="/api/v1")
     test_app.include_router(retrieval_index.global_router, prefix="/api/v1")

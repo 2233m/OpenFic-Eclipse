@@ -12,6 +12,8 @@
 
 中文 | [English](./README_EN.md)
 
+> **非官方修改版说明（OpenFic Eclipse）** 本仓库是基于 [syrizelink/OpenFic](https://github.com/syrizelink/OpenFic) 的非官方修改版本，由 2233m 于 2026 年修改维护，与原项目作者不存在隶属或官方背书关系。原项目采用 [Apache License 2.0](./LICENSE) 许可，修改文件清单与说明见 [MODIFICATIONS.md](./MODIFICATIONS.md)。
+
 **OpenFic** 是一款专为小说创作打造的跨平台、用户友好、AI Native 的一站式 Vibe Writing 工具，构建设定、设计角色、定制工作流，让Agent适应你的写作流程，而非反之。
 
 ![Demo Screenshot](./demo.png)

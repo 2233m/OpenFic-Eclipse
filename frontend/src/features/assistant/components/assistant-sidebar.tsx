@@ -1,3 +1,4 @@
+// Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 import NumberFlow from "@number-flow/react";
 import { Box, Flex, IconButton, Text, Tooltip } from "@radix-ui/themes";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -67,9 +68,10 @@ import { normalizeReasoningEffort, REASONING_EFFORT_VALUES } from "@/lib/reasoni
 import type { TaskListItem } from "@/lib/task.types";
 import { useLlmModelOptions } from "@/lib/use-llm-model-options";
 
+import { useSubagentSession } from "../hooks/use-subagent-session";
+
 import "./assistant-sidebar.css";
 
-import { useSubagentSession } from "../hooks/use-subagent-session";
 import { useTasks, useUpdateTask } from "../hooks/use-tasks";
 import {
   createRestoredPendingAgentAttachments,
@@ -101,6 +103,8 @@ import { getAgentSpecialPanels } from "./agent/agent-special-panels-state";
 import { AllTasksPage } from "./tasks/all-tasks-page";
 import { RecentTasksCard } from "./tasks/recent-tasks-card";
 import { TaskRenameInput } from "./tasks/task-rename-input";
+import { TavernChat } from "./tavern-chat";
+import { TavernConsole } from "./tavern-console";
 
 interface AssistantSidebarProps {
   projectId: string;
@@ -1870,12 +1874,45 @@ export const AssistantSidebar = forwardRef<AssistantSidebarHandle, AssistantSide
       </span>
     );
 
-    return (
+    const appendDraft = (text: string) =>
+      setInputValue((old) => (old ? old + "\n" + text : text));
+    const tavernConsole = (
+      <TavernConsole
+        sessionId={currentConversationSessionId}
+        key={projectId}
+        projectId={projectId}
+        models={llmModelOptions}
+        modelId={effectiveModelId}
+        getInput={getInputValue}
+        insert={appendDraft}
+        inputTokens={sessionTotalDisplay.tokenInput}
+        cacheTokens={sessionTotalDisplay.tokenCache}
+      />
+    );
+
+    const sidebar = (
       <Flex
         direction="column"
         height="100%"
         className="ai-sidebar-shell"
       >
+        {view !== "allTasks" && !hasActiveTask && (
+          <Flex
+            align="center"
+            justify="end"
+            px="4"
+            pt="3"
+            gap="2"
+          >
+            <Text
+              size="1"
+              color="gray"
+            >
+              {t("tavern.console")}
+            </Text>
+            {tavernConsole}
+          </Flex>
+        )}
         {isMobileOverlay && view !== "allTasks" && !hasActiveTask && (
           <Box className="ai-sidebar-header ai-sidebar-mobile-back">
             <Flex
@@ -2058,6 +2095,7 @@ export const AssistantSidebar = forwardRef<AssistantSidebarHandle, AssistantSide
                     <FileDiff size={16} />
                   </IconButton>
                 </Tooltip>
+                {tavernConsole}
                 <Tooltip content={t("assistant.history")}>
                   <IconButton
                     variant="ghost"
@@ -2441,6 +2479,15 @@ export const AssistantSidebar = forwardRef<AssistantSidebarHandle, AssistantSide
           onOpenChange={setIsSessionChangesOpen}
         />
       </Flex>
+    );
+    return (
+      <TavernChat
+        projectId={projectId}
+        sessionId={currentConversationSessionId}
+        insert={appendDraft}
+      >
+        {sidebar}
+      </TavernChat>
     );
   },
 );

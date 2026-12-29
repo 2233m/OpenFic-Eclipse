@@ -1,3 +1,4 @@
+# Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 from datetime import UTC, datetime
 from decimal import Decimal
 from importlib import import_module
@@ -292,7 +293,7 @@ def test_published_schema_upgrades_to_head_and_keeps_existing_data(database):
                 for table_name in ("revisions", "commits", "agent_audit_logs")
             }
             command.upgrade(config, "head")
-            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "1032"
+            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "1034"
             assert connection.execute(text(
                 "SELECT response_content, has_details, detail_bytes FROM agent_audit_logs WHERE id='published-audit'"
             )).one() == (detail, True, len(detail.encode("utf-8")))

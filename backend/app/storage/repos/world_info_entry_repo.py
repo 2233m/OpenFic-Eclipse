@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 """
 WorldInfoEntry Repository - 世界书条目数据访问层。
 """
@@ -11,6 +12,7 @@ from sqlalchemy import func, inspect, or_, select, update as sql_update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
+from app.storage.models.world_book import WorldBook
 from app.storage.models.world_info_entry import WorldInfoEntry
 
 
@@ -100,6 +102,14 @@ async def list_enabled_by_world_info(
         select(WorldInfoEntry)
         .where(
             col(WorldInfoEntry.world_info_id) == world_info_id,
+            or_(
+                col(WorldInfoEntry.book_id).is_(None),
+                col(WorldInfoEntry.book_id).in_(
+                    select(col(WorldBook.id)).where(
+                        col(WorldBook.world_info_id) == world_info_id, col(WorldBook.enabled).is_(True)
+                    )
+                ),
+            ),
             col(WorldInfoEntry.is_enabled) == True,  # noqa: E712
         )
         .order_by(col(WorldInfoEntry.order))

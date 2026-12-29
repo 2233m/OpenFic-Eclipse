@@ -1,3 +1,4 @@
+// Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 /**
  * World Info Types
  *
@@ -20,10 +21,42 @@ export interface WorldInfo {
 // 世界书条目类型
 // ============================================
 
+export interface WorldBook {
+  id: string;
+  name: string;
+  enabled: boolean;
+}
+
+export interface Activation {
+  group: string;
+  group_weight: number;
+  group_override: boolean;
+  delay: number;
+  sticky: number;
+  cooldown: number;
+  outlet: string;
+  exclude_recursion: boolean;
+  prevent_recursion: boolean;
+  constant: boolean;
+  keys: string[];
+  secondary: string[];
+  logic: number;
+  case_sensitive: boolean;
+  whole_words: boolean;
+  scan: number;
+  position: number;
+  depth: number;
+  role: number;
+  order: number;
+  probability: number;
+}
+
 /** 世界书条目（完整，编辑用） */
 export interface WorldInfoEntry {
   id: string;
   worldInfoId: string;
+  bookId?: string | null;
+  activation?: Activation | null;
   uid: number;
   name: string;
   order: number;
@@ -38,6 +71,8 @@ export interface WorldInfoEntry {
 export interface WorldInfoEntryBrief {
   id: string;
   worldInfoId: string;
+  bookId?: string | null;
+  activation?: Activation | null;
   uid: number;
   name: string;
   order: number;
@@ -49,6 +84,7 @@ export interface WorldInfoEntryBrief {
 
 /** 创建条目请求 */
 export interface WorldInfoEntryCreate {
+  bookId?: string;
   name: string;
   content?: string;
   tokenCount?: number;
@@ -57,6 +93,7 @@ export interface WorldInfoEntryCreate {
 
 /** 更新条目请求 */
 export interface WorldInfoEntryUpdate {
+  activation?: Activation;
   name?: string;
   content?: string;
   tokenCount?: number;
@@ -65,6 +102,7 @@ export interface WorldInfoEntryUpdate {
 
 /** 条目轻量列表响应 */
 export interface WorldInfoEntryBriefListResponse {
+  books?: WorldBook[];
   items: WorldInfoEntryBrief[];
   total: number;
 }
@@ -82,7 +120,7 @@ export interface WorldInfoImportPreviewResponse {
   entries: WorldInfoImportPreviewEntry[];
 }
 
-export type WorldInfoImportMode = "append" | "overwrite";
+export type WorldInfoImportMode = "book" | "append" | "overwrite";
 
 export interface WorldInfoImportProgressEvent {
   type: "progress";
@@ -94,6 +132,7 @@ export interface WorldInfoImportProgressEvent {
 
 export interface WorldInfoImportCompleteEvent {
   type: "complete";
+  book_id?: string | null;
   world_info_id: string;
   imported_count: number;
 }

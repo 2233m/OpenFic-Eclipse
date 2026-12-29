@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 """
 WorldInfo Entry Service - 世界书条目业务逻辑层。
 """
@@ -7,7 +8,12 @@ import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import col
+
+from app.storage.models.world_book import WorldBook
+from app.storage.services.world_books import get_book, list_books, parse_activation
 
 from app.core.editor_content_limits import validate_editor_content
 from app.core.errors import NotFoundError
@@ -30,6 +36,7 @@ class WorldInfoImportEntry:
     content: str
     is_enabled: bool
     order: int
+    activation: dict | None = None
 
 
 @dataclass
@@ -45,6 +52,7 @@ class WorldInfoImportResult:
 
     world_info_id: str
     imported_count: int
+    book_id: str | None = None
 
 
 @dataclass
@@ -129,7 +137,7 @@ async def ensure_entry_name_available(
 def parse_sillytavern_worldbook(raw_payload: bytes) -> WorldInfoImportPreviewResult:
     """解析 SillyTavern 世界书 JSON 并归一化为当前项目结构。"""
     try:
-        payload = json.loads(raw_payload.decode("utf-8"))
+        payload = json.loads(raw_payload.decode("utf-8-sig"))
     except UnicodeDecodeError as exc:
         raise ValueError("文件编码无效，请使用 UTF-8 编码的 JSON 文件") from exc
     except json.JSONDecodeError as exc:
@@ -139,6 +147,8 @@ def parse_sillytavern_worldbook(raw_payload: bytes) -> WorldInfoImportPreviewRes
         raise ValueError("世界书文件格式无效：顶层必须是对象")
 
     raw_entries = payload.get("entries")
+    if isinstance(raw_entries, list):
+        raw_entries = dict(enumerate(raw_entries))
     if not isinstance(raw_entries, dict):
         raise ValueError("世界书文件格式无效：缺少 entries 对象")
 
@@ -160,9 +170,9 @@ def parse_sillytavern_worldbook(raw_payload: bytes) -> WorldInfoImportPreviewRes
 
         content = raw_entry.get("content")
         content_text = content if isinstance(content, str) else ""
-        comment = raw_entry.get("comment")
-        disable = bool(raw_entry.get("disable", False))
-        order = raw_entry.get("order")
+        comment = raw_entry.get("comment") or raw_entry.get("name")
+        disable = bool(raw_entry.get("disable", False)) or raw_entry.get("enabled") is False
+        order = raw_entry.get("displayIndex", raw_entry.get("order", raw_entry.get("insertion_order")))
         order_value = order if isinstance(order, int) else uid + 1
 
         entries.append(
@@ -172,6 +182,7 @@ def parse_sillytavern_worldbook(raw_payload: bytes) -> WorldInfoImportPreviewRes
                 content=content_text,
                 is_enabled=not disable,
                 order=order_value,
+                activation=parse_activation(raw_entry),
             )
         )
 
@@ -187,11 +198,12 @@ async def import_entries(
     world_info_id: str,
     entries: list[WorldInfoImportEntry],
     mode: str = "append",
+    book_name: str = "",
 ) -> WorldInfoImportResult:
     """批量导入世界书条目。"""
     await get_world_info(session, world_info_id)
 
-    if mode not in {"append", "overwrite"}:
+    if mode not in {"book", "append", "overwrite"}:
         raise ValueError(f"不支持的导入模式: {mode}")
 
     for entry in entries:
@@ -199,11 +211,22 @@ async def import_entries(
 
     if mode == "overwrite":
         await world_info_entry_repo.delete_by_world_info(session, world_info_id)
+        await session.execute(delete(WorldBook).where(col(WorldBook.world_info_id) == world_info_id))
         existing_entries: list[WorldInfoEntry] = []
     else:
         existing_entries = await world_info_entry_repo.list_all_by_world_info(session, world_info_id)
 
-    existing_by_name = {entry.name: entry for entry in existing_entries}
+    book = None
+    if mode == "book":
+        books = await list_books(session, world_info_id)
+        book = WorldBook(
+            world_info_id=world_info_id,
+            name=generate_unique_entry_name(book_name.strip()[:190] or "World Info", {b.name for b in books}),
+        )
+        session.add(book)
+        await session.flush()
+    existing_by_name = {entry.name: entry for entry in existing_entries if not entry.book_id}
+    names = {entry.name for entry in existing_entries}
     max_uid = await world_info_entry_repo.get_max_uid(session, world_info_id)
     max_order = await world_info_entry_repo.get_max_order(session, world_info_id)
 
@@ -213,8 +236,9 @@ async def import_entries(
     imported_count = 0
     for entry in entries:
         token_count = _calculate_token_count(entry.content)
-        existing = existing_by_name.get(entry.name)
+        existing = None if book else existing_by_name.get(entry.name)
         if existing is not None:
+            existing.activation=entry.activation
             if collaborative:
                 async with collaboration_service.document_lock("world_entry", existing.id):
                     if existing.is_enabled != entry.is_enabled:
@@ -241,6 +265,8 @@ async def import_entries(
             imported_count += 1
             continue
 
+        name = generate_unique_entry_name(entry.name[:190] if entry.name in names else entry.name, names)
+        names.add(name)
         max_uid += 1
         max_order += 1
         created = await world_info_entry_repo.create(
@@ -248,7 +274,9 @@ async def import_entries(
             WorldInfoEntry(
                 world_info_id=world_info_id,
                 uid=max_uid,
-                name=entry.name,
+                name=name,
+                book_id=book.id if book else None,
+                activation=entry.activation,
                 order=max_order,
                 content=entry.content,
                 token_count=token_count,
@@ -261,6 +289,7 @@ async def import_entries(
     return WorldInfoImportResult(
         world_info_id=world_info_id,
         imported_count=imported_count,
+        book_id=book.id if book else None,
     )
 
 
@@ -274,6 +303,7 @@ async def create_entry(
     content: str = "",
     token_count: int = 0,
     is_enabled: bool = True,
+    book_id: str | None = None,
 ) -> WorldInfoEntry:
     """
     创建世界书条目。
@@ -297,6 +327,8 @@ async def create_entry(
     # 检查世界书是否存在
     await get_world_info(session, world_info_id)
 
+    if book_id:
+        await get_book(session, world_info_id, book_id)
     existing_names = await _get_existing_entry_names(session, world_info_id)
     unique_name = generate_unique_entry_name(name, existing_names)
 
@@ -306,6 +338,8 @@ async def create_entry(
 
     entry = WorldInfoEntry(
         world_info_id=world_info_id,
+        book_id=book_id or None,
+        activation={"constant": True},
         uid=max_uid + 1,
         name=unique_name,
         order=max_order + 1,
@@ -366,6 +400,7 @@ async def update_entry(
     content: str | None = None,
     token_count: int | None = None,
     is_enabled: bool | None = None,
+    activation: dict | None = None,
 ) -> WorldInfoEntry:
     """
     更新世界书条目。
@@ -400,6 +435,8 @@ async def update_entry(
         entry.token_count = token_count
     if is_enabled is not None:
         entry.is_enabled = is_enabled
+    if activation is not None:
+        entry.activation = activation
 
     entry.updated_at = datetime.now(UTC)
     return await world_info_entry_repo.update_entry(session, entry)
@@ -420,6 +457,7 @@ async def delete_all_entries(session: AsyncSession, world_info_id: str) -> int:
     entries = await world_info_entry_repo.list_all_by_world_info(session, world_info_id)
     count = len(entries)
     await world_info_entry_repo.delete_by_world_info(session, world_info_id)
+    await session.execute(delete(WorldBook).where(col(WorldBook.world_info_id) == world_info_id))
     return count
 
 

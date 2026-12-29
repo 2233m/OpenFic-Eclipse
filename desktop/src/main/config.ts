@@ -1,3 +1,5 @@
+// Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
+import { bundledPython } from "./runtime/bundled.js";
 import { app, safeStorage } from "electron";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -102,8 +104,19 @@ export async function readDesktopConfig(): Promise<StoredDesktopConfig | null> {
     } else {
       config = null;
     }
-  } catch {
+  } catch (error) {
     config = null;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT" && bundledPython()) {
+      const id = createInstanceId();
+      config = {
+        activeInstanceId: id,
+        instances: [{
+          id, name: "OpenFic Eclipse", mode: "local", autoStartLocal: true,
+          remoteUrl: null, dataDir: null, installDir: app.getPath("userData"),
+        }],
+      };
+      await writeDesktopConfig(config);
+    }
   }
   if (isDevMode()) {
     const devInstance = await createDevInstance();

@@ -38,3 +38,4 @@ desktop/out
 
 # Isolated plugin development instances
 .openfic-dev/
+.DS_Store

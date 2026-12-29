@@ -1,3 +1,4 @@
+// Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 /**
  * Agent Messages
  *
@@ -15,6 +16,7 @@ import {
   TextField,
   Tooltip,
 } from "@radix-ui/themes";
+import { TavernDisplayProvider } from "./tavern-display";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Copy, GitFork, Info, RotateCcw } from "lucide-react";
 import {
@@ -2308,6 +2310,7 @@ export const AgentMessages = memo(function AgentMessages({
       data-history-committing={isHistoryCommitting ? "true" : undefined}
       aria-busy={isHistoryCommitting}
     >
+      <TavernDisplayProvider messages={displayMessages}>
       <AgentMessagesHistoryStatus context={footerContext} />
       <AgentNavigationSection
         items={navigationItems}
@@ -2497,6 +2500,7 @@ export const AgentMessages = memo(function AgentMessages({
           </Flex>
         </Dialog.Content>
       </Dialog.Root>
+      </TavernDisplayProvider>
     </Box>
   );
 });

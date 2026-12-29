@@ -1,3 +1,4 @@
+# Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 from __future__ import annotations
 
 import inspect
@@ -535,6 +536,8 @@ class SubagentRunner:
         try:
             from dataclasses import asdict
             from app.agent_runtime.timeout_settings import load_agent_timeout_settings
+            from app.agent_runtime.context.tavern_chat import load_chat
+            preset, entries = await load_chat(session, self.project_id)
             timeout_settings = await load_agent_timeout_settings(session)
             model_config = await _resolve_agent_model_config(
                 session,
@@ -555,12 +558,16 @@ class SubagentRunner:
             await _close_session(session)
         runtime_state["model_config"] = model_config
         agent_config = ReactAgentConfig(
+            tavern_preset=preset,
+            world_entries=entries,
             name=row.agent_key,
             tools=await self._build_tools(definition, runtime_state),
             termination=TerminationCondition(mode="no_tool_call"),
         )
         client_model_config = to_client_model_config(model_config)
         client_model_config.update(asdict(timeout_settings))
+        if preset:
+            client_model_config.update(preset.overrides())
         session_id = runtime_state.get("session_id") or getattr(row, "child_thread_id", None)
         if session_id:
             client_model_config["session_id"] = session_id

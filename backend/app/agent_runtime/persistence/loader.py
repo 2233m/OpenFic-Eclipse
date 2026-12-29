@@ -1,3 +1,4 @@
+# Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 """DB 历史 → ReAct 子图初始 messages。"""
 
 import json
@@ -44,7 +45,10 @@ def _response_metadata(row: AgentRunMessage) -> dict:
         metadata["openfic_tool_name"] = row.tool_name
     if row.role == "tool":
         metadata["openfic_status"] = row.status
-    if _message_metadata(row).get("pruned") is True:
+    saved = _message_metadata(row)
+    if row.role == "assistant" and isinstance(saved.get("eclipse_state"), dict):
+        metadata["openfic_eclipse_state"] = saved["eclipse_state"]
+    if saved.get("pruned") is True:
         metadata["openfic_pruned"] = True
     return metadata
 

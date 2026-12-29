@@ -1,3 +1,4 @@
+// Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 import Color from "colorjs.io";
 
 import { generateRadixColors } from "./radix-color-generator";
@@ -912,7 +913,7 @@ export function applyThemePalette(
   const variables = resolveThemeVariables(palette, appearance, presetId);
   const elements = [
     document.documentElement,
-    ...document.querySelectorAll<HTMLElement>(".radix-themes"),
+    ...document.querySelectorAll<HTMLElement>(".radix-themes:not([data-independent-theme])"),
   ];
 
   elements.forEach((element) => {

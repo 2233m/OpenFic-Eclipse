@@ -1,3 +1,4 @@
+// Modified for OpenFic Eclipse, 2026 (derived from syrizelink/OpenFic under Apache-2.0).
 export const SETTINGS_ROUTE_CATEGORIES = [
   "general",
   "audio",
@@ -13,6 +14,7 @@ export const SETTINGS_ROUTE_CATEGORIES = [
   "summary",
   "agent-tools",
   "web-search",
+  "tavern-presets",
   "quick-prompts",
   "rules",
   "skills",
