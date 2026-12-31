@@ -1,4 +1,4 @@
-# OpenFic
+# OpenFic Eclipse
 
 ![GitHub Repo stars](https://img.shields.io/github/stars/syrizelink/OpenFic)
 ![AtomGit Repo stars](https://atomgit.com/Syrize/OpenFic/star/badge.svg)
@@ -6,6 +6,8 @@
 ![GitHub Release](https://img.shields.io/github/v/release/syrizelink/OpenFic?logo=githubactions&logoColor=white&color=yellow)
 ![Release Downloads](https://img.shields.io/github/downloads/syrizelink/OpenFic/total?logo=github&logoColor=white&label=Release%20downloads&color=yellow)
 ![PyPI - Version](https://img.shields.io/pypi/v/openfic?logo=pypi&logoColor=white&color=green)
+
+> Stars, releases, release downloads and the PyPI badge refer to upstream OpenFic, not Eclipse releases.
 [![交流群](https://img.shields.io/badge/交流群-1105304435-12B7F5?logo=qq&logoColor=white)](https://qun.qq.com/universal-share/share?ac=1&authKey=XxKBo33K1IAy%2FejDsGPWOn51pCNk1Bu1%2F2dtldtWCWSdPGor4tZkaboxgrGkz2BS&busi_data=eyJncm91cENvZGUiOiIxMTA1MzA0NDM1IiwidG9rZW4iOiJCY1NuV2s5d1B2QmI2R0ZiMldMbDE4MVRPV1puMFJlWjZIRlZrRjk4WGUwY2wvdUlaWEFPZ1cvV0lLbWl6d3JwIiwidWluIjoiMjUzMjEyNDQwNCJ9&data=B2VDUuvIYSScsKPwMeFB6txn6fj8I18zG6EKsmsrZDwPpmNCoJ7r5NTLtmUUf58MK3Lw9evkkPg28EglHJNONA&svctype=4&tempid=h5_group_info)
 
 [中文](./README.md) | English
@@ -51,7 +53,8 @@ Thanks to [Infistar.cc](https://www.infistar.cc/register?aff=WRDQ4VSF&ref_source
 
 ## Features
 
-- 🚀 **Ready out of the box**: install with Docker or pip, or use the desktop app directly, with minimal setup
+- 🚀 **Self-host from source**: build using this repository's Dockerfile; see Eclipse Releases for desktop package availability
+- 🌙 **Eclipse additions**: SillyTavern chat-completion presets, project world books, the Eclipse console, and context inspection. See the [preset guide (Chinese)](./docs/tavern-presets.md).
 - ✒️ **Built for writing**: an editor designed around fiction writing, with a comfortable long-form writing experience
 - 🤝 **Broad model support**: works with many providers, including any model compatible with the OpenAI API
 - 📱 **Responsive UI**: designed for desktop, mobile, and browser use without breaking the workflow
@@ -63,34 +66,35 @@ Thanks to [Infistar.cc](https://www.infistar.cc/register?aff=WRDQ4VSF&ref_source
 
 ## Quick Start
 
-### 🐳 Docker (Recommended)
+> [!IMPORTANT]
+> This repository is OpenFic Eclipse, an unofficial modified edition. The upstream Docker image (`ghcr.io/syrizelink/openfic:latest`), PyPI package (`openfic`), and upstream desktop installers do not include this repository's additions. This repository's `docker-compose.yml` also still points to the upstream image.
 
-If you are self-hosting, Docker is the recommended way to run OpenFic.
+### 🐳 Eclipse: Build a Docker image from source
 
-```bash
-docker run -d -p 8000:8000 -v "openfic:/data" --name openfic ghcr.io/syrizelink/openfic:latest
-```
-
-### 🐍 Python pip
-
-> [!WARNING]  
-> Before you start, make sure Python 3.12+ is installed.
-
-#### 1. Install OpenFic
+Requires Git and Docker with BuildKit support (such as Docker Desktop). This example is based on the repository's [Dockerfile](./Dockerfile); builds have not been verified on every operating system and architecture.
 
 ```bash
-pip install openfic
+git clone https://github.com/2233m/OpenFic-Eclipse.git
+cd OpenFic-Eclipse
+docker build -t openfic-eclipse:local .
+docker run -d --name openfic-eclipse -p 127.0.0.1:8000:8000 -v openfic-eclipse:/data openfic-eclipse:local
 ```
 
-#### 2. Start the server
+After startup, open <http://localhost:8000>. This example binds the service to the local machine and uses a separate data volume, `openfic-eclipse`, to avoid directly changing upstream OpenFic data. Back up any existing projects and verify compatibility separately before migrating them.
 
-```bash
-openfic serve
-```
+### 🖥 Eclipse: Desktop app
 
-### 🖥 Desktop App
+Check [Eclipse Releases](https://github.com/2233m/OpenFic-Eclipse/releases). If no installer is available, do not treat an upstream release as Eclipse.
 
-Download the desktop app from [the Release Page](https://github.com/syrizelink/OpenFic/releases) and run it natively on your system.
+This repository contains a [macOS Apple Silicon (arm64) packaging configuration](./desktop/electron-builder.eclipse.yml). It requires prebuilt frontend assets and a prepared bundled Python runtime. The configuration specifies neither a signing identity nor an auto-update feed; it does not establish that a signed, notarized, or verified installer is available. Eclipse desktop installers for other platforms are not promised.
+
+### 📖 Eclipse: Try the new features
+
+After starting Eclipse, import SillyTavern chat-completion presets in **Settings → Tavern Presets** and manage entries in each project's world books. The Eclipse console's context inspection previews the assembled context without a model call. See the [preset guide (Chinese)](./docs/tavern-presets.md) for steps and compatibility details, and the [example JSON](./docs/tavern-example.json).
+
+### Upstream OpenFic
+
+If you want the original edition instead, follow the [upstream OpenFic installation instructions](https://github.com/syrizelink/OpenFic#readme). Its Docker, pip, and desktop installation methods do not install Eclipse.
 
 ## Contributing
 

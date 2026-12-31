@@ -1,4 +1,4 @@
-# OpenFic
+# OpenFic Eclipse
 
 ![GitHub Repo stars](https://img.shields.io/github/stars/syrizelink/OpenFic)
 ![AtomGit Repo stars](https://atomgit.com/Syrize/OpenFic/star/badge.svg)
@@ -6,6 +6,8 @@
 ![GitHub Release](https://img.shields.io/github/v/release/syrizelink/OpenFic?logo=githubactions&logoColor=white&color=yellow)
 ![Release Downloads](https://img.shields.io/github/downloads/syrizelink/OpenFic/total?logo=github&logoColor=white&label=Release%20downloads&color=yellow)
 ![PyPI - Version](https://img.shields.io/pypi/v/openfic?logo=pypi&logoColor=white&color=green)
+
+> 星标、发行版本、下载量和 PyPI 徽章对应上游 OpenFic，不代表 Eclipse 的发布状态。
 [![交流群](https://img.shields.io/badge/交流群-1105304435-12B7F5?logo=qq&logoColor=white)](https://qun.qq.com/universal-share/share?ac=1&authKey=XxKBo33K1IAy%2FejDsGPWOn51pCNk1Bu1%2F2dtldtWCWSdPGor4tZkaboxgrGkz2BS&busi_data=eyJncm91cENvZGUiOiIxMTA1MzA0NDM1IiwidG9rZW4iOiJCY1NuV2s5d1B2QmI2R0ZiMldMbDE4MVRPV1puMFJlWjZIRlZrRjk4WGUwY2wvdUlaWEFPZ1cvV0lLbWl6d3JwIiwidWluIjoiMjUzMjEyNDQwNCJ9&data=B2VDUuvIYSScsKPwMeFB6txn6fj8I18zG6EKsmsrZDwPpmNCoJ7r5NTLtmUUf58MK3Lw9evkkPg28EglHJNONA&svctype=4&tempid=h5_group_info)
 
 ![OpenFic Banner](./banner.svg)
@@ -56,7 +58,8 @@
 
 ## 特性
 
-- 🚀**开箱即用**：使用 Docker 或 pip 快速安装，或是直接使用桌面版，无需复杂配置
+- 🚀**源码自托管**：通过本仓库的 Dockerfile 构建，桌面安装包的可用性以 Eclipse 发布页为准
+- 🌙**Eclipse 新增功能**：SillyTavern 聊天补全预设、项目世界书、日月控制台与上下文自检，详见[酒馆预设使用指南](./docs/tavern-presets.md)
 - ✒️**专为写作打造**：面向小说写作优化和设计的编辑器，提供便捷、舒适的码字体验
 - 🤝**全面的模型支持**：无缝集成来自多种提供商的模型，或是任何兼容 OpenAI API 的模型
 - 📱**响应式UI**：专为多平台适配设计的界面，在桌面端、移动端和浏览器上享受无缝体验
@@ -69,36 +72,35 @@
 
 ## 快速开始
 
-### 🐳 Docker（推荐）
+> [!IMPORTANT]
+> 本仓库是非官方修改版 OpenFic Eclipse。上游的 Docker 镜像 `ghcr.io/syrizelink/openfic:latest`、PyPI 包 `openfic` 和上游桌面安装包均不包含本仓库的新增功能；本仓库的 `docker-compose.yml` 也仍指向上游镜像。
 
-如果使用容器方式安装进行自托管是推荐的安装方式。
+### 🐳 Eclipse：从源码构建 Docker 镜像
 
-```bash
-docker run -d -p 8000:8000 -v "openfic:/data" --name openfic ghcr.io/syrizelink/openfic:latest
-```
-
-
-### 🐍 Python pip
-
-> [!Warning]  
-> 在开始前，确保你已经安装了Python3.12+
-
-#### 1. 安装OpenFic
+需要 Git 和支持 BuildKit 的 Docker（如 Docker Desktop）。以下是基于本仓库 [Dockerfile](./Dockerfile) 的源码构建示例，尚未验证所有系统和架构的构建结果。
 
 ```bash
-pip install openfic
+git clone https://github.com/2233m/OpenFic-Eclipse.git
+cd OpenFic-Eclipse
+docker build -t openfic-eclipse:local .
+docker run -d --name openfic-eclipse -p 127.0.0.1:8000:8000 -v openfic-eclipse:/data openfic-eclipse:local
 ```
 
-#### 2. 启动服务
+启动后打开 <http://localhost:8000>。此示例仅将服务绑定到本机，并使用独立数据卷 `openfic-eclipse`，避免直接修改上游 OpenFic 的数据。若已有项目需要迁移，请先备份，再单独验证兼容性。
 
-```bash
-openfic serve
-```
+### 🖥 Eclipse：桌面应用
 
+查看 [Eclipse Releases](https://github.com/2233m/OpenFic-Eclipse/releases)。没有安装包时，请不要将上游发布版视为 Eclipse。
 
-### 🖥桌面应用
+本仓库提供 [macOS Apple 芯片（arm64）打包配置](./desktop/electron-builder.eclipse.yml)，需要预先构建前端并准备内置 Python 运行环境。该配置未设置签名身份或自动更新发布源，不代表已有经过签名、公证或验证的安装包。暂不承诺其他平台的 Eclipse 桌面安装包。
 
-前往 [Release Page](https://github.com/syrizelink/OpenFic/releases) 下载桌面应用，在你的系统上原生运行，而无需额外步骤。
+### 📖 Eclipse：开始使用新增功能
+
+启动 Eclipse 后，可在 **设置 → 酒馆预设** 导入 SillyTavern 的聊天补全预设，在项目世界书页面管理条目。日月控制台的「上下文自检」可以在不调用模型的情况下预览组装结果。详细步骤、支持范围及[示例 JSON](./docs/tavern-example.json) 见[酒馆预设使用指南](./docs/tavern-presets.md)。
+
+### 上游 OpenFic
+
+如果只需要原版，请参阅 [上游 OpenFic 安装说明](https://github.com/syrizelink/OpenFic#readme)。其中的 Docker、pip 和桌面安装方式不会安装 Eclipse。
 
 ## 贡献
 
