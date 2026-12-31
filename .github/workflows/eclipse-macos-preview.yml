@@ -1,0 +1,179 @@
+# OpenFic Eclipse packaging; manual, separate from upstream release automation.
+name: Eclipse macOS arm64 preview
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a GitHub pre-release only if all build and smoke checks pass
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: eclipse-macos-preview
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == '2233m/OpenFic-Eclipse' && github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 55
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: false
+      - name: Confirm runner and version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          version="$(node -p 'require("./desktop/package.json").version')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          npm install --global pnpm@11.8.0
+      - name: Build frontend and desktop
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm --dir frontend install --frozen-lockfile
+          pnpm --dir desktop install --frozen-lockfile
+          pnpm --dir desktop build:setup
+          pnpm --dir desktop build:main
+          node --test desktop/tests/main/bundled.test.mjs
+      - name: Build Eclipse backend wheel from this checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd backend
+          uv build --python 3.12 --wheel --out-dir "$RUNNER_TEMP/eclipse-wheel"
+          uv export --frozen --no-dev --no-emit-project --format requirements-txt --output-file "$RUNNER_TEMP/eclipse-requirements.txt"
+          test -f ../frontend/dist/index.html
+      - name: Prepare portable arm64 CPython and locked dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          export UV_PYTHON_INSTALL_DIR="$RUNNER_TEMP/eclipse-managed"
+          export UV_PYTHON_BIN_DIR="$RUNNER_TEMP/eclipse-python-bin"
+          uv python install 3.12
+          managed="$(find "$UV_PYTHON_INSTALL_DIR" -maxdepth 1 -type d -name 'cpython-3.12.*' -print -quit)"
+          test -n "$managed"
+          runtime="$GITHUB_WORKSPACE/.openfic-dev/mac-arm64/runtime"
+          mkdir -p "$(dirname "$runtime")"
+          ditto "$managed" "$runtime"
+          test -x "$runtime/bin/python3.12"
+          "$runtime/bin/python3.12" -I -c 'import platform; assert platform.machine() == "arm64"'
+          uv pip install --python "$runtime/bin/python3.12" --break-system-packages --require-hashes -r "$RUNNER_TEMP/eclipse-requirements.txt"
+          uv pip install --python "$runtime/bin/python3.12" --break-system-packages --no-deps "$RUNNER_TEMP/eclipse-wheel/"*.whl
+          uv pip check --python "$runtime/bin/python3.12"
+          "$runtime/bin/python3.12" -I -B -m app.cli --help
+          cp LICENSE "$runtime/OpenFic-LICENSE.txt"
+          cp MODIFICATIONS.md "$runtime/OpenFic-MODIFICATIONS.md"
+      - name: Package Eclipse DMG (never use upstream publisher)
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -euo pipefail
+          cd desktop
+          pnpm exec electron-builder --config electron-builder.eclipse.yml --mac dmg --arm64 --publish never
+      - name: Verify DMG and exercise installed application
+        shell: bash
+        env:
+          EXPECTED_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          dmg="$GITHUB_WORKSPACE/desktop/dist-electron/eclipse/OpenFic-Eclipse-${EXPECTED_VERSION}-mac-arm64.dmg"
+          test -s "$dmg"
+          test "$(stat -f%z "$dmg")" -lt 2147483648
+          hdiutil verify "$dmg"
+          mount="$RUNNER_TEMP/eclipse-mount"
+          mkdir -p "$mount"
+          hdiutil attach "$dmg" -mountpoint "$mount" -readonly -nobrowse
+          trap 'hdiutil detach "$mount" >/dev/null 2>&1 || true' EXIT
+          app="$RUNNER_TEMP/Eclipse smoke/OpenFic Eclipse.app"
+          mkdir -p "$(dirname "$app")"
+          ditto "$mount/OpenFic Eclipse.app" "$app"
+          hdiutil detach "$mount"
+          trap - EXIT
+          resources="$app/Contents/Resources"
+          test -f "$resources/frontend-dist/index.html"
+          test -f "$resources/Eclipse-Guide.md"
+          test -x "$resources/eclipse-runtime/bin/python3.12"
+          file "$app/Contents/MacOS/OpenFic Eclipse" | grep arm64
+          # Hide the source runtime: the relocated application must be self-contained.
+          mv "$GITHUB_WORKSPACE/.openfic-dev/mac-arm64/runtime" "$RUNNER_TEMP/eclipse-source-runtime"
+          "$resources/eclipse-runtime/bin/python3.12" -I -B -c 'from importlib.metadata import version; import app.api.routers.tavern_presets; assert version("openfic") == __import__("os").environ["EXPECTED_VERSION"]'
+          # Exercise the installed Electron entry point, not a developer server.
+          log="$RUNNER_TEMP/eclipse-launch.log"
+          "$app/Contents/MacOS/OpenFic Eclipse" >"$log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; tail -n 80 "$log" || true' EXIT
+          port=""
+          for attempt in $(seq 1 150); do
+            kill -0 "$pid" || { echo "Desktop exited before backend became healthy"; exit 1; }
+            port="$(ps -ax -o command= | awk '/eclipse-runtime\/bin\/python3\.12.*-m app\.cli serve.*--port [0-9]+/ {for(i=1;i<NF;i++) if($i=="--port") print $(i+1)}' | grep -E '^[0-9]+$' | head -n1 || true)"
+            if [[ -n "$port" ]] && curl -fsS --max-time 2 "http://127.0.0.1:$port/api/v1/health" >"$RUNNER_TEMP/eclipse-health.json"; then break; fi
+            sleep 2
+          done
+          test -n "$port"
+          python3 -c 'import json,os; d=json.load(open(os.environ["RUNNER_TEMP"]+"/eclipse-health.json")); assert d["status"]=="healthy" and d["version"]==os.environ["EXPECTED_VERSION"], d'
+          curl -fsS --max-time 10 "http://127.0.0.1:$port/" >"$RUNNER_TEMP/eclipse-index.html"
+          grep -qi '<html' "$RUNNER_TEMP/eclipse-index.html"
+          curl -fsS --max-time 10 "http://127.0.0.1:$port/api/v1/tavern-presets" >"$RUNNER_TEMP/eclipse-presets.json"
+          kill "$pid"
+          wait "$pid" || true
+          trap - EXIT
+          mkdir -p "$RUNNER_TEMP/eclipse-release"
+          cp "$dmg" "$RUNNER_TEMP/eclipse-release/"
+          cd "$RUNNER_TEMP/eclipse-release"
+          shasum -a 256 ./*.dmg > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eclipse-macos-arm64-dmg
+          path: ${{ runner.temp }}/eclipse-release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+  publish:
+    needs: build
+    if: inputs.publish && github.repository == '2233m/OpenFic-Eclipse' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: eclipse-macos-arm64-dmg
+          path: release
+      - name: Publish the verified Eclipse pre-release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum -c SHA256SUMS.txt
+          tag="eclipse-v${VERSION}-preview.${GITHUB_RUN_NUMBER}"
+          cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
+          ## OpenFic Eclipse / 日月版 macOS 预览版
+          - Apple Silicon (arm64) only. Includes the local Python backend and frontend assets.
+          - 内含酒馆预设、项目世界书、日月控制台及上下文自检。
+          - Built from this repository, not the upstream OpenFic package. Apache-2.0; upstream attribution is retained.
+          - CI verifies DMG integrity, the relocated app's startup, backend health/version, frontend response and Tavern Presets endpoint.
+          - Preview build: no Developer ID signing or Apple notarization; system security prompts may apply. No Intel Mac/Windows build or automatic-update support is promised.
+          - 请先备份现有项目，勿直接覆盖原版数据。未对全部工作流、模型提供商及系统版本进行测试。
+          - Verify the download against SHA256SUMS.txt.
+          NOTES
+          printf '\nSource: https://github.com/%s/commit/%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$RUNNER_TEMP/release-notes.md"
+          gh release create "$tag" ./*.dmg SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "OpenFic Eclipse ${VERSION} · macOS arm64 Preview ${GITHUB_RUN_NUMBER}" --notes-file "$RUNNER_TEMP/release-notes.md" --prerelease --latest=false
+
